@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Satranç</title>
+
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{color-scheme:light dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+--bg:#eef2ee;--fg:#1d2a2b;--lt:#ecefd6;--dk:#6b8f5a;--sel:#f2d24b;--btn:#2f4f4f;--btnfg:#fff;--mut:#52646a}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#182224;--fg:#e6eee8;--lt:#d3dbbd;--dk:#52704a;--btn:#7fb0a8;--btnfg:#10201f;--mut:#9db0aa}}
+:root[data-theme="dark"]{--bg:#182224;--fg:#e6eee8;--lt:#d3dbbd;--dk:#52704a;--btn:#7fb0a8;--btnfg:#10201f;--mut:#9db0aa}
+*{box-sizing:border-box}[hidden]{display:none!important}.ta{width:100%;padding:7px;border-radius:6px;border:1px solid var(--dk);background:var(--bg);color:var(--fg);font:.72rem monospace;resize:vertical}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:Georgia,"Times New Roman",serif;display:flex;flex-direction:column;align-items:center;padding:16px}
+h1{font-size:1.8rem;margin:4px 0 18px;font-weight:600;letter-spacing:.02em}
+#bar{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-bottom:12px;font-family:system-ui,sans-serif}
+select,button{font:inherit;font-size:.9rem;padding:7px 12px;border-radius:6px;border:1px solid var(--dk);background:var(--bg);color:var(--fg)}
+button.p{background:var(--btn);color:var(--btnfg);border-color:var(--btn)}
+button:focus-visible,select:focus-visible,.sq:focus-visible{outline:3px solid var(--sel);outline-offset:-3px}
+#board{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));grid-template-rows:repeat(8,minmax(0,1fr));width:min(94vw,560px);aspect-ratio:1;border-radius:8px;overflow:hidden;box-shadow:0 12px 32px rgba(0,0,0,.35),0 0 0 8px var(--dk)}
+body{padding-bottom:28px}
+.sq{min-width:0;min-height:0;overflow:hidden;position:relative;display:flex;align-items:center;justify-content:center;font-size:min(9.2vw,52px);line-height:1;padding:0;border:0;border-radius:0;cursor:pointer;user-select:none}
+.l{background:var(--lt)}.d{background:var(--dk)}
+.sq.sel{background:var(--sel)}.sq.last::before{content:"";position:absolute;inset:0;background:rgba(227,195,90,.4)}
+.sq.chk{background-image:radial-gradient(circle,#ff3b3b 0%,#e03b3b 35%,transparent 75%)}
+.sq.tg::after{content:"";position:absolute;width:30%;height:30%;border-radius:50%;background:rgba(20,30,20,.3);z-index:2;pointer-events:none}
+.sq.tg.cap::after{width:92%;height:92%;background:none;border:5px solid rgba(20,30,20,.3)}
+.sq svg{position:absolute;inset:3%;width:94%;height:94%;z-index:1;pointer-events:none;filter:drop-shadow(0 3px 2px rgba(0,0,0,.4));transition:transform .15s}
+.sq:hover svg{transform:translateY(-2px)}
+.sq svg.mv{animation:pop .28s ease-out}@keyframes pop{from{transform:scale(1.25)}to{transform:scale(1)}}@media (prefers-reduced-motion:reduce){.sq svg.mv{animation:none}}
+.co{position:absolute;font:700 .62rem system-ui,sans-serif;font-style:normal;z-index:2;opacity:.85;pointer-events:none}.co.r{top:3px;left:4px}.co.c{bottom:2px;right:4px}.l .co{color:var(--dk)}.d .co{color:var(--lt)}
+#st{margin-top:26px;font-size:1.1rem;min-height:1.6em;text-align:center}
+</style>
+</head>
+<body>
+<h1>Satranç</h1>
+<div id="bar">
+<select id="side" aria-label="Renk"><option value="w">Beyaz oynarım</option><option value="b">Siyah oynarım</option></select>
+<label style="display:flex;align-items:center;gap:6px">Bilgisayar seviyesi<select id="lvl"><option value="0">Çaylak</option><option value="1">Kolay</option><option value="2" selected>Orta</option><option value="3">Zor</option></select></label>
+<select id="mode" aria-label="Oyun türü"><option value="ai">Bilgisayara karşı</option><option value="on">Online (arkadaşla)</option></select><button class="p" id="new">Yeni oyun</button><button id="undo">Geri al</button>
+</div>
+<div id="inv" hidden style="display:flex;gap:6px;margin-bottom:12px;font-family:system-ui,sans-serif;width:min(94vw,560px)"><input id="lk" readonly class="ta" style="flex:1;min-width:0;font:.8rem system-ui" aria-label="Davet bağlantısı"><button class="p" id="cp">Bağlantıyı kopyala</button></div>
+<div id="board" role="grid" aria-label="Satranç tahtası"></div>
+<div id="st" role="status" aria-live="polite"></div>
+<script>
+const G={w:'♚♛♜♝♞♟',},SY={K:'♚',Q:'♛',R:'♜',B:'♝',N:'♞',P:'♟'};
+const VAL={P:100,N:320,B:330,R:500,Q:900,K:0};
+const ND=[[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]],KD=[[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,-1],[1,0],[1,1]];
+const RD=[[-1,0],[1,0],[0,-1],[0,1]],BD=[[-1,-1],[-1,1],[1,-1],[1,1]];
+const ok=(r,f)=>r>=0&&r<8&&f>=0&&f<8;
+function start(){const b=Array(64).fill(null),o='RNBQKBNR';for(let f=0;f<8;f++){b[f]='b'+o[f];b[8+f]='bP';b[48+f]='wP';b[56+f]='w'+o[f]}
+return{b,cr:{wK:1,wQ:1,bK:1,bQ:1},turn:'w'}}
+function attacked(b,sq,by){const r=sq>>3,f=sq&7,d=by=='w'?-1:1;
+for(const df of[-1,1]){if(ok(r-d,f+df)&&b[(r-d)*8+f+df]==by+'P')return true}
+for(const[x,y]of ND)if(ok(r+x,f+y)&&b[(r+x)*8+f+y]==by+'N')return true;
+for(const[x,y]of KD)if(ok(r+x,f+y)&&b[(r+x)*8+f+y]==by+'K')return true;
+for(const[dirs,t]of[[RD,'R'],[BD,'B']])for(const[x,y]of dirs){let a=r+x,c=f+y;
+while(ok(a,c)){const p=b[a*8+c];if(p){if(p[0]==by&&(p[1]==t||p[1]=='Q'))return true;break}a+=x;c+=y}}
+return false}
+function pseudo(s){const{b,cr,turn:c}=s,e=c=='w'?'b':'w',M=[];
+const add=(f,t,pr)=>M.push({f,t,pr});
+for(let i=0;i<64;i++){const p=b[i];if(!p||p[0]!=c)continue;const r=i>>3,f=i&7,t=p[1];
+if(t=='P'){const d=c=='w'?-1:1,last=c=='w'?0:7,r1=r+d;
+if(ok(r1,f)&&!b[r1*8+f]){add(i,r1*8+f,r1==last);if(r==(c=='w'?6:1)&&!b[(r+2*d)*8+f])add(i,(r+2*d)*8+f)}
+for(const df of[-1,1])if(ok(r1,f+df)){const q=b[r1*8+f+df];if(q&&q[0]==e)add(i,r1*8+f+df,r1==last)}}
+else if(t=='N'||t=='K'){for(const[x,y]of t=='N'?ND:KD)if(ok(r+x,f+y)){const q=b[(r+x)*8+f+y];if(!q||q[0]==e)add(i,(r+x)*8+f+y)}
+if(t=='K'){const h=c=='w'?60:4;if(i==h&&!attacked(b,h,e)){
+if(cr[c+'K']&&!b[h+1]&&!b[h+2]&&b[h+3]==c+'R'&&!attacked(b,h+1,e)&&!attacked(b,h+2,e))add(i,h+2);
+if(cr[c+'Q']&&!b[h-1]&&!b[h-2]&&!b[h-3]&&b[h-4]==c+'R'&&!attacked(b,h-1,e)&&!attacked(b,h-2,e))add(i,h-2)}}}
+else{const dirs=t=='R'?RD:t=='B'?BD:RD.concat(BD);for(const[x,y]of dirs){let a=r+x,z=f+y;
+while(ok(a,z)){const q=b[a*8+z];if(!q)add(i,a*8+z);else{if(q[0]==e)add(i,a*8+z);break}a+=x;z+=y}}}}
+return M}
+function apply(s,m){const b=s.b.slice(),p=b[m.f];b[m.t]=m.pr?p[0]+'Q':p;b[m.f]=null;
+if(p[1]=='K'&&Math.abs(m.t-m.f)==2){if(m.t>m.f){b[m.f+1]=b[m.f+3];b[m.f+3]=null}else{b[m.f-1]=b[m.f-4];b[m.f-4]=null}}
+const cr={...s.cr};if(p[1]=='K'){cr[p[0]+'K']=0;cr[p[0]+'Q']=0}
+for(const q of[m.f,m.t]){if(q==63)cr.wK=0;if(q==56)cr.wQ=0;if(q==7)cr.bK=0;if(q==0)cr.bQ=0}
+return{b,cr,turn:s.turn=='w'?'b':'w'}}
+const kingSq=(b,c)=>b.indexOf(c+'K');
+const inCheck=(s,c)=>attacked(s.b,kingSq(s.b,c),c=='w'?'b':'w');
+function legal(s){return pseudo(s).filter(m=>!inCheck(apply(s,m),s.turn))}
+function evalS(s){let v=0;for(let i=0;i<64;i++){const p=s.b[i];if(!p)continue;const r=i>>3,f=i&7;
+let x=VAL[p[1]];if(p[1]!='K'){x+=(7-Math.abs(3.5-r)-Math.abs(3.5-f))*4}
+if(p[1]=='P')x+=(p[0]=='w'?6-r:r-1)*6;v+=p[0]=='w'?x:-x}return v}
+function search(s,d,a,b2){const L=legal(s);
+if(!L.length)return inCheck(s,s.turn)?(s.turn=='w'?-1e5-d:1e5+d):0;
+if(!d)return evalS(s);
+L.sort((x,y)=>(s.b[y.t]?VAL[s.b[y.t][1]]:0)-(s.b[x.t]?VAL[s.b[x.t][1]]:0));
+if(s.turn=='w'){let best=-Infinity;for(const m of L){best=Math.max(best,search(apply(s,m),d-1,a,b2));a=Math.max(a,best);if(a>=b2)break}return best}
+let best=Infinity;for(const m of L){best=Math.min(best,search(apply(s,m),d-1,a,b2));b2=Math.min(b2,best);if(a>=b2)break}return best}
+function aiMove(s,depth){const L=legal(s);if(depth==0||(depth==1&&Math.random()<.3))return L[Math.random()*L.length|0];
+let best=null,bv=s.turn=='w'?-Infinity:Infinity;
+for(const m of L.sort(()=>Math.random()-.5)){const v=search(apply(s,m),depth-1,-Infinity,Infinity);
+if(s.turn=='w'?v>bv:v<bv){bv=v;best=m}}return best}
+
+/* Taşlar: Colin M. L. Burnett (cburnett) seti, GPL/BSD/GFDL */
+const PC={"wK":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 45 45\"><g fill=\"none\" fill-rule=\"evenodd\" stroke=\"#000\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"><path stroke-linejoin=\"miter\" d=\"M22.5 11.63V6M20 8h5\"/><path fill=\"#fff\" stroke-linecap=\"butt\" stroke-linejoin=\"miter\" d=\"M22.5 25s4.5-7.5 3-10.5c0 0-1-2.5-3-2.5s-3 2.5-3 2.5c-1.5 3 3 10.5 3 10.5\"/><path fill=\"#fff\" d=\"M11.5 37c5.5 3.5 15.5 3.5 21 0v-7s9-4.5 6-10.5c-4-6.5-13.5-3.5-16 4V27v-3.5c-3.5-7.5-13-10.5-16-4-3 6 5 10 5 10z\"/><path d=\"M11.5 30c5.5-3 15.5-3 21 0m-21 3.5c5.5-3 15.5-3 21 0m-21 3.5c5.5-3 15.5-3 21 0\"/></g></svg>","wQ":"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"45\" height=\"45\" viewBox=\"0 0 45 45\"><g fill=\"#fff\" fill-rule=\"evenodd\" stroke=\"#000\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"><path d=\"M8 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0m16.5-4.5a2 2 0 1 1-4 0 2 2 0 1 1 4 0M41 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0M16 8.5a2 2 0 1 1-4 0 2 2 0 1 1 4 0M33 9a2 2 0 1 1-4 0 2 2 0 1 1 4 0\"/><path stroke-linecap=\"butt\" d=\"M9 26c8.5-1.5 21-1.5 27 0l2-12-7 11V11l-5.5 13.5-3-15-3 15-5.5-14V25L7 14z\"/><path stroke-linecap=\"butt\" d=\"M9 26c0 2 1.5 2 2.5 4 1 1.5 1 1 .5 3.5-1.5 1-1.5 2.5-1.5 2.5-1.5 1.5.5 2.5.5 2.5 6.5 1 16.5 1 23 0 0 0 1.5-1 0-2.5 0 0 .5-1.5-1-2.5-.5-2.5-.5-2 .5-3.5 1-2 2.5-2 2.5-4-8.5-1.5-18.5-1.5-27 0z\"/><path fill=\"none\" d=\"M11.5 30c3.5-1 18.5-1 22 0M12 33.5c6-1 15-1 21 0\"/></g></svg>","wR":"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"45\" height=\"45\" viewBox=\"0 0 45 45\"><g fill=\"#fff\" fill-rule=\"evenodd\" stroke=\"#000\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"><path stroke-linecap=\"butt\" d=\"M9 39h27v-3H9zm3-3v-4h21v4zm-1-22V9h4v2h5V9h5v2h5V9h4v5\"/><path d=\"m34 14-3 3H14l-3-3\"/><path stroke-linecap=\"butt\" stroke-linejoin=\"miter\" d=\"M31 17v12.5H14V17\"/><path d=\"m31 29.5 1.5 2.5h-20l1.5-2.5\"/><path fill=\"none\" stroke-linejoin=\"miter\" d=\"M11 14h23\"/></g></svg>","wB":"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"45\" height=\"45\" viewBox=\"0 0 45 45\"><g fill=\"none\" fill-rule=\"evenodd\" stroke=\"#000\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"><g fill=\"#fff\" stroke-linecap=\"butt\"><path d=\"M9 36c3.39-.97 10.11.43 13.5-2 3.39 2.43 10.11 1.03 13.5 2 0 0 1.65.54 3 2-.68.97-1.65.99-3 .5-3.39-.97-10.11.46-13.5-1-3.39 1.46-10.11.03-13.5 1-1.35.49-2.32.47-3-.5 1.35-1.94 3-2 3-2z\"/><path d=\"M15 32c2.5 2.5 12.5 2.5 15 0 .5-1.5 0-2 0-2 0-2.5-2.5-4-2.5-4 5.5-1.5 6-11.5-5-15.5-11 4-10.5 14-5 15.5 0 0-2.5 1.5-2.5 4 0 0-.5.5 0 2z\"/><path d=\"M25 8a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0z\"/></g><path stroke-linejoin=\"miter\" d=\"M17.5 26h10M15 30h15m-7.5-14.5v5M20 18h5\"/></g></svg>","wN":"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"45\" height=\"45\" viewBox=\"0 0 45 45\"><g fill=\"none\" fill-rule=\"evenodd\" stroke=\"#000\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"><path fill=\"#fff\" d=\"M22 10c10.5 1 16.5 8 16 29H15c0-9 10-6.5 8-21\"/><path fill=\"#fff\" d=\"M24 18c.38 2.91-5.55 7.37-8 9-3 2-2.82 4.34-5 4-1.042-.94 1.41-3.04 0-3-1 0 .19 1.23-1 2-1 0-4.003 1-4-4 0-2 6-12 6-12s1.89-1.9 2-3.5c-.73-.994-.5-2-.5-3 1-1 3 2.5 3 2.5h2s.78-1.992 2.5-3c1 0 1 3 1 3\"/><path fill=\"#000\" d=\"M9.5 25.5a.5.5 0 1 1-1 0 .5.5 0 1 1 1 0m5.433-9.75a.5 1.5 30 1 1-.866-.5.5 1.5 30 1 1 .866.5\"/></g></svg>","wP":"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"45\" height=\"45\" viewBox=\"0 0 45 45\"><path fill=\"#fff\" stroke=\"#000\" stroke-linecap=\"round\" stroke-width=\"1.5\" d=\"M22.5 9c-2.21 0-4 1.79-4 4 0 .89.29 1.71.78 2.38C17.33 16.5 16 18.59 16 21c0 2.03.94 3.84 2.41 5.03-3 1.06-7.41 5.55-7.41 13.47h23c0-7.92-4.41-12.41-7.41-13.47 1.47-1.19 2.41-3 2.41-5.03 0-2.41-1.33-4.5-3.28-5.62.49-.67.78-1.49.78-2.38 0-2.21-1.79-4-4-4z\"/></svg>","bK":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 45 45\"><g fill=\"none\" fill-rule=\"evenodd\" stroke=\"#000\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"><path stroke-linejoin=\"miter\" d=\"M22.5 11.6V6\"/><path fill=\"#000\" stroke-linecap=\"butt\" stroke-linejoin=\"miter\" d=\"M22.5 25s4.5-7.5 3-10.5c0 0-1-2.5-3-2.5s-3 2.5-3 2.5c-1.5 3 3 10.5 3 10.5\"/><path fill=\"#000\" d=\"M11.5 37a22.3 22.3 0 0 0 21 0v-7s9-4.5 6-10.5c-4-6.5-13.5-3.5-16 4V27v-3.5c-3.5-7.5-13-10.5-16-4-3 6 5 10 5 10z\"/><path stroke-linejoin=\"miter\" d=\"M20 8h5\"/><path stroke=\"#ececec\" d=\"M32 29.5s8.5-4 6-9.7C34.1 14 25 18 22.5 24.6v2.1-2.1C20 18 9.9 14 7 19.9c-2.5 5.6 4.8 9 4.8 9\"/><path stroke=\"#ececec\" d=\"M11.5 30c5.5-3 15.5-3 21 0m-21 3.5c5.5-3 15.5-3 21 0m-21 3.5c5.5-3 15.5-3 21 0\"/></g></svg>","bQ":"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"45\" height=\"45\" viewBox=\"0 0 45 45\"><g fill-rule=\"evenodd\" stroke=\"#000\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"><g stroke=\"none\"><circle cx=\"6\" cy=\"12\" r=\"2.75\"/><circle cx=\"14\" cy=\"9\" r=\"2.75\"/><circle cx=\"22.5\" cy=\"8\" r=\"2.75\"/><circle cx=\"31\" cy=\"9\" r=\"2.75\"/><circle cx=\"39\" cy=\"12\" r=\"2.75\"/></g><path stroke-linecap=\"butt\" d=\"M9 26c8.5-1.5 21-1.5 27 0l2.5-12.5L31 25l-.3-14.1-5.2 13.6-3-14.5-3 14.5-5.2-13.6L14 25 6.5 13.5z\"/><path stroke-linecap=\"butt\" d=\"M9 26c0 2 1.5 2 2.5 4 1 1.5 1 1 .5 3.5-1.5 1-1.5 2.5-1.5 2.5-1.5 1.5.5 2.5.5 2.5 6.5 1 16.5 1 23 0 0 0 1.5-1 0-2.5 0 0 .5-1.5-1-2.5-.5-2.5-.5-2 .5-3.5 1-2 2.5-2 2.5-4-8.5-1.5-18.5-1.5-27 0z\"/><path fill=\"none\" stroke-linecap=\"butt\" d=\"M11 38.5a35 35 1 0 0 23 0\"/><path fill=\"none\" stroke=\"#ececec\" d=\"M11 29a35 35 1 0 1 23 0m-21.5 2.5h20m-21 3a35 35 1 0 0 22 0m-23 3a35 35 1 0 0 24 0\"/></g></svg>","bR":"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"45\" height=\"45\" viewBox=\"0 0 45 45\"><g fill-rule=\"evenodd\" stroke=\"#000\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"><path stroke-linecap=\"butt\" d=\"M9 39h27v-3H9zm3.5-7 1.5-2.5h17l1.5 2.5zm-.5 4v-4h21v4z\"/><path stroke-linecap=\"butt\" stroke-linejoin=\"miter\" d=\"M14 29.5v-13h17v13z\"/><path stroke-linecap=\"butt\" d=\"M14 16.5 11 14h23l-3 2.5zM11 14V9h4v2h5V9h5v2h5V9h4v5z\"/><path fill=\"none\" stroke=\"#ececec\" stroke-linejoin=\"miter\" stroke-width=\"1\" d=\"M12 35.5h21m-20-4h19m-18-2h17m-17-13h17M11 14h23\"/></g></svg>","bB":"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"45\" height=\"45\" viewBox=\"0 0 45 45\"><g fill=\"none\" fill-rule=\"evenodd\" stroke=\"#000\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"><g fill=\"#000\" stroke-linecap=\"butt\"><path d=\"M9 36c3.4-1 10.1.4 13.5-2 3.4 2.4 10.1 1 13.5 2 0 0 1.6.5 3 2-.7 1-1.6 1-3 .5-3.4-1-10.1.5-13.5-1-3.4 1.5-10.1 0-13.5 1-1.4.5-2.3.5-3-.5 1.4-2 3-2 3-2z\"/><path d=\"M15 32c2.5 2.5 12.5 2.5 15 0 .5-1.5 0-2 0-2 0-2.5-2.5-4-2.5-4 5.5-1.5 6-11.5-5-15.5-11 4-10.5 14-5 15.5 0 0-2.5 1.5-2.5 4 0 0-.5.5 0 2z\"/><path d=\"M25 8a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0z\"/></g><path stroke=\"#ececec\" stroke-linejoin=\"miter\" d=\"M17.5 26h10M15 30h15m-7.5-14.5v5M20 18h5\"/></g></svg>","bN":"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"45\" height=\"45\" viewBox=\"0 0 45 45\"><g fill=\"none\" fill-rule=\"evenodd\" stroke=\"#000\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"><path fill=\"#000\" d=\"M22 10c10.5 1 16.5 8 16 29H15c0-9 10-6.5 8-21\"/><path fill=\"#000\" d=\"M24 18c.38 2.91-5.55 7.37-8 9-3 2-2.82 4.34-5 4-1.04-.94 1.41-3.04 0-3-1 0 .19 1.23-1 2-1 0-4 1-4-4 0-2 6-12 6-12s1.89-1.9 2-3.5c-.73-1-.5-2-.5-3 1-1 3 2.5 3 2.5h2s.78-2 2.5-3c1 0 1 3 1 3\"/><path fill=\"#ececec\" stroke=\"#ececec\" d=\"M9.5 25.5a.5.5 0 1 1-1 0 .5.5 0 1 1 1 0m5.43-9.75a.5 1.5 30 1 1-.86-.5.5 1.5 30 1 1 .86.5\"/><path fill=\"#ececec\" stroke=\"none\" d=\"m24.55 10.4-.45 1.45.5.15c3.15 1 5.65 2.49 7.9 6.75S35.75 29.06 35.25 39l-.05.5h2.25l.05-.5c.5-10.06-.88-16.85-3.25-21.34s-5.79-6.64-9.19-7.16z\"/></g></svg>","bP":"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"45\" height=\"45\" viewBox=\"0 0 45 45\"><path stroke=\"#000\" stroke-linecap=\"round\" stroke-width=\"1.5\" d=\"M22.5 9a4 4 0 0 0-3.22 6.38 6.48 6.48 0 0 0-.87 10.65c-3 1.06-7.41 5.55-7.41 13.47h23c0-7.92-4.41-12.41-7.41-13.47a6.46 6.46 0 0 0-.87-10.65A4.01 4.01 0 0 0 22.5 9z\"/></svg>"};
+let S,hist,me,sel,tg,last,over,online=false,mv=[],opp=false,ws=null,room=null;
+const BASE='https://claude.ai/artifact/GMYJ61NtdNsk9bXWbsiRuF';
+const $=id=>document.getElementById(id),boardEl=$('board'),st=$('st');
+function newGame(){if(ws){ws.onclose=null;ws.close();ws=null}online=$('mode').value=='on';opp=false;mv=[];S=start();hist=[];sel=null;tg=[];last=null;over=false;$('inv').hidden=!online;me=$('side').value;
+if(online){const id=Math.random().toString(36).slice(2,8);history.replaceState(null,'','?oda='+id);connect(id,me)}
+render();if(!online&&S.turn!=me)setTimeout(ai,300)}
+function connect(id,pref){room=id;let tok=localStorage.getItem('t-'+id);if(!tok){tok=Math.random().toString(36).slice(2)+Date.now().toString(36);localStorage.setItem('t-'+id,tok)}
+ws=new WebSocket((location.protocol=='https:'?'wss://':'ws://')+location.host+'/ws?room='+id+'&tok='+tok+(pref?'&c='+pref:''));
+ws.onmessage=e=>{const d=JSON.parse(e.data);if(d.t!='state')return;me=d.you;opp=d.full;mv=d.moves;S=start();last=null;
+for(const c of mv){const[f,t]=c.split('-').map(Number),m=legal(S).find(x=>x.f==f&&x.t==t);if(!m)break;S=apply(S,m);last=m}
+sel=null;tg=[];over=false;$('lk').value=location.href;$('inv').hidden=opp||me=='s';render()};
+ws.onclose=()=>{if(online&&!over)st.textContent='Bağlantı koptu. Sayfayı yenile.'}}
+function status(){const L=legal(S),c=inCheck(S,S.turn),n=S.turn=='w'?'Beyaz':'Siyah';
+if(!L.length){over=true;return c?`Şah mat! ${S.turn=='w'?'Siyah':'Beyaz'} kazandı.`:'Pat — oyun berabere bitti.'}
+return(online?(!opp?'Rakip bekleniyor… Bağlantıyı arkadaşına gönder. ':me=='s'?'İzleyicisin. ':S.turn==me?'Sıra sende. ':'Rakip düşünüyor… '):(S.turn==me?'Sıra sende. ':'Bilgisayar düşünüyor… '))+(c?`${n} şahta!`:'')}
+function render(){const flip=me=='b';boardEl.innerHTML='';const ks=inCheck(S,S.turn)?kingSq(S.b,S.turn):-1;
+for(let v=0;v<64;v++){const i=flip?63-v:v,p=S.b[i],r=i>>3,f=i&7,el=document.createElement('button');
+el.className='sq '+((r+f)%2?'d':'l')+(i==sel?' sel':'')+(last&&(i==last.f||i==last.t)?' last':'')+(i==ks?' chk':'');
+const m=tg.find(x=>x.t==i);if(m)el.className+=' tg'+(p?' cap':'');
+const names={K:'şah',Q:'vezir',R:'kale',B:'fil',N:'at',P:'piyon'};
+el.setAttribute('aria-label',String.fromCharCode(97+f)+(8-r)+(p?' '+(p[0]=='w'?'beyaz ':'siyah ')+names[p[1]]:''));
+if(p){el.insertAdjacentHTML('beforeend',PC[p]);if(last&&i==last.t)el.lastChild.classList.add('mv')}
+if(v%8==0){const n=document.createElement('i');n.className='co r';n.textContent=8-r;el.appendChild(n)}
+if(v>55){const n=document.createElement('i');n.className='co c';n.textContent=String.fromCharCode(97+f);el.appendChild(n)}
+el.onclick=()=>click(i);boardEl.appendChild(el)}
+st.textContent=status()}
+function click(i){if(over||S.turn!=me||(online&&!opp))return;const p=S.b[i];
+const m=tg.find(x=>x.t==i);if(m){play(m);return}
+if(p&&p[0]==me){sel=i;tg=legal(S).filter(x=>x.f==i)}else{sel=null;tg=[]}render()}
+function play(m){if(online){S=apply(S,m);last=m;sel=null;tg=[];render();const c=m.f+'-'+m.t;mv=mv.concat(c);try{ws.send(JSON.stringify({t:'mv',m:c}))}catch(e){}return}
+hist.push({S,last});S=apply(S,m);last=m;sel=null;tg=[];render();if(!over&&S.turn!=me)setTimeout(ai,350)}
+function ai(){if(over)return;const m=aiMove(S,+$('lvl').value);if(m)play(m)}
+$('new').onclick=newGame;$('side').onchange=newGame;$('mode').onchange=newGame;$('cp').onclick=()=>{const l=$('lk');l.select();try{navigator.clipboard.writeText(l.value)}catch(e){document.execCommand('copy')}$('cp').textContent='Kopyalandı'};
+$('undo').onclick=()=>{if(online||!hist.length)return;let h;do{h=hist.pop()}while(hist.length&&h.S.turn!=me);S=h.S;last=h.last;over=false;sel=null;tg=[];render()};
+newGame();
+{const q=new URLSearchParams(location.search).get('oda');if(q&&/^[a-z0-9]{3,12}$/.test(q)){$('mode').value='on';online=true;connect(q);$('inv').hidden=false;render()}}
+</script>
+</body>
+</html>
